@@ -17,6 +17,8 @@ fi
 DIR_BASE="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 cd "$DIR_BASE" || exit 1
 
+COMMON_DIR="$DIR_BASE/../common"
+
 THROUGHPUT_PATH="$DIR_BASE/../../../metrics/nexmark/throughput/real/dynamic"
 UTILIZATION_PATH="$DIR_BASE/../../../metrics/nexmark/utilization/real/dynamic"
 CPU_UTIL_PATH="$DIR_BASE/../../../metrics/nexmark/cpu_util/real/dynamic"
@@ -46,33 +48,88 @@ declare -A UTILIZATION_MAP
 declare -A ACCUM_BUSY_MAP
 CURRENT_REQS=-1
 
-########################################################
-# Function to extract aggregated metric value
-########################################################
+# ========================================================
+# Get aggregated live metric
+#
+# Returns:
+#   numeric value
+#   NA if metric cannot be obtained after retries
+# ========================================================
 get_metric_value() {
     local opername="$1"
     local metric="$2"
     local aggregation="$3"
+    local output=""
+    local value=""
+    local column=""
+    local attempt
+    local -r max_attempts=1
+    local -r retry_sleep=0.2
 
-    bash "$DIR_BASE/../common/get_subtask_metrics_acc.sh" "$opername" "$metric" "$aggregation" |
-        awk -v metric="$metric" '
-            $1 == metric {
-                print $NF
-                found = 1
-                exit
-            }
+    case "$aggregation" in
+        sum) column=2 ;;
+        avg) column=3 ;;
+        min) column=4 ;;
+        max) column=5 ;;
+        *)
+            echo "[ERROR] Invalid metric aggregation: $aggregation" >&2
+            echo "NA"
+            return 0
+            ;;
+    esac
 
-            END {
-                if (!found)
-                    print "0"
-            }
-        '
+    for ((attempt=1; attempt<=max_attempts; attempt++)); do
+        output="$(
+            JOB_ID_OVERRIDE="$JOB_ID" \
+            RAW_OUTPUT=true \
+            bash "$COMMON_DIR/get_subtask_metrics_acc.sh" \
+                "$opername" "$metric" "$aggregation" \
+                2>/dev/null || printf '[]'
+        )"
+
+        value="$(
+            jq -r \
+                --arg metric "$metric" \
+                --arg aggregation "$aggregation" '
+                    [
+                        .[]
+                        | select(.id == $metric)
+                        | .[$aggregation]
+                    ][0] // empty
+                ' <<< "$output" \
+            2>/dev/null || true
+        )"
+
+        if [[ -n "$value" && "$value" != "null" ]]; then
+            printf '%s\n' "$value"
+            return 0
+        fi
+
+        #echo \
+        #    "[DEBUG] Metric $metric_name for $subtask_name unavailable " \
+        #    "(attempt $attempt/$max_attempts): $output" \
+        #    >&2
+
+        sleep "$retry_sleep"
+    done
+
+    echo "[WARNING] Metric '$metric' unavailable for '$opername' after $max_attempts attempts." >&2
+    echo "NA"
+}
+
+# ========================================================
+# Normalize operator names exactly as the common scripts
+# ========================================================
+normalize() {
+    echo "$1" |
+        tr -d '_[]: ' |
+        tr '[:upper:]' '[:lower:]'
 }
 
 ########################################################
 # Config
 ########################################################
-bash $DIR_BASE/../common/update_flink_cfg.sh "$TASKSLOTS" "$PARALLELISM"
+bash $COMMON_DIR/update_flink_cfg.sh "$TASKSLOTS" "$PARALLELISM"
 bash $DIR_BASE/update_nexmark_cfg.sh "$EVENTS" "$TPS"
 
 ########################################################
@@ -93,7 +150,7 @@ QUERY_PID=$!
 JOB_ID=""
 while true
 do
-    JOB_ID=$(bash $DIR_BASE/../common/get_job_id.sh)
+    JOB_ID=$(bash $COMMON_DIR/get_job_id.sh)
     if [[ "$JOB_ID" != "" && "$JOB_ID" != "null" ]]; then
         break
     fi
@@ -105,7 +162,7 @@ done
 ########################################################
 while true
 do
-    STATE=$(bash $DIR_BASE/../common/get_query.sh $(bash $DIR_BASE/../common/get_job_id.sh) | jq -r '.state')
+    STATE=$(bash $COMMON_DIR/get_query.sh $(bash $COMMON_DIR/get_job_id.sh) | jq -r '.state')
     echo "State: $STATE"
     if [[ "$STATE" == "RUNNING" ]]; then
         break
@@ -113,10 +170,18 @@ do
 done
 
 sleep 1
+
 ########################################################
 # Get operator names
 ########################################################
-mapfile -t OPERATORS < <(bash $DIR_BASE/../common/get_operator_names.sh)
+mapfile -t OPERATORS < <(
+    bash "$COMMON_DIR/get_query.sh" "$JOB_ID" |
+    jq -r '.vertices[].name' |
+    while IFS= read -r opname; do
+        normalize "$opname"
+    done |
+    awk '!seen[$0]++'
+)
 for op in "${OPERATORS[@]}"
 do
     UTILIZATION_MAP["$op"]=""
@@ -131,7 +196,7 @@ while true
 do
     #start=$(date +%s.%N) # Begin time point
 
-    STATE=$(bash $DIR_BASE/../common/get_query.sh "$JOB_ID" | jq -r '.state')
+    STATE=$(bash $COMMON_DIR/get_query.sh "$JOB_ID" | jq -r '.state')
     if [[ "$STATE" == "FINISHED" ]]; then
         break
     fi
@@ -139,13 +204,13 @@ do
     ####################################################
     # Accumulated time
     ####################################################
-    ACCUM_TIME_MS=$(bash $DIR_BASE/../common/get_query.sh "$JOB_ID" | jq -r '.duration')
+    ACCUM_TIME_MS=$(bash $COMMON_DIR/get_query.sh "$JOB_ID" | jq -r '.duration')
     ACCUM_TIME=$(echo "scale=6; $ACCUM_TIME_MS / 1000.0" | bc -l)
 
     ####################################################
     # Total requirements
     ####################################################
-    total_req=$(get_metric_value "source" "numRecordsOut" "sum")
+    total_req=$(get_metric_value "sourcedatagen" "numRecordsOut" "sum")
     total_req=$(awk -v x="$total_req" 'BEGIN { printf "%.0f", x + 0 }')
 
     ####################################################

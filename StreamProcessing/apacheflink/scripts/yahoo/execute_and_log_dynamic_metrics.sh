@@ -75,8 +75,8 @@ get_metric_value() {
     local value=""
     local column=""
     local attempt
-    local -r max_attempts=10
-    local -r retry_sleep=0.5
+    local -r max_attempts=5
+    local -r retry_sleep=0.2
 
     case "$aggregation" in
         sum) column=2 ;;

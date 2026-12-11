@@ -13,7 +13,7 @@ namespace streamprcss {
         uint32_t nCores { cluster_cfg_.n_cores_ };
         std::vector<streamprcss::Node_t<TIME>*> nodes;
 
-        createNodes(nNodes, nCores, nodes); // InItialize nodes.
+        createNodes(nNodes, nCores, nodes); // Initialize nodes.
 
         // Resourcemanager registry taskmanagers: agregate all taskmanagers references.
         std::for_each(nodes.begin(), nodes.end(), [&](auto& node_){

@@ -54,7 +54,7 @@ main(int arg, char** argv)
     shared_ptr<dynamic::modeling::model> abstract_producer;
     abstract_producer = dynamic::translate::make_dynamic_atomic_model<streamprcss::Producer_t, TIME, MLogger_t<TIME>&>("producer", metric_logger);
     
-/****** Node master atomic model instantiations *******************/
+/****** Node atomic models instantiation *******************/
     std::vector<shared_ptr<dynamic::modeling::model>> abstract_nodes{};
     JobManager.deployJob([&](uint32_t nNodes, uint32_t nCores, std::vector<streamprcss::Node_t<TIME>*>& nodes)
     {

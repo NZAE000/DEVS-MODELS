@@ -1,6 +1,6 @@
-sourcekafkasource    1 expo     0.000002052413 rebalance 1.0
-deserialize          1 lnorm    14.032746654205 1.536861627885 forward 1.0
-filterviews          1 lnorm    11.311320381458 1.725043217087 forward 0.334860407477
-projectevent         1 lnorm    11.50745460459 1.689079297745 forward 1.0
-rediscampaignjoin    1 lnorm    11.68454731899 1.416245812371 hash 1.0
-campaignprocessor    1 lnorm    7.704527473224 3.240700603176 none 1.0
+sourcedatagen1       1 lnorm    11.750155440272 1.838935845641 forward 1.000000046937
+calc2                1 lnorm    10.615953980501 2.175185772525 forward 1.000000199482
+watermarkassigner3   1 lnorm    10.998705523041 1.748380526203 forward 0.9999994992
+minibatchassigner4   1 lnorm    9.650010086797 2.419864965945 forward 1.000000008825
+calc5                1 lnorm    11.847291494461 1.346689852273 forward 0.260497265858
+nexmarkq146writer    1 lnorm    10.728527503713 1.517906737809 none 1

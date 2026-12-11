@@ -1,6 +1,6 @@
-sourcekafkasource              1.000000
-deserialize                    1.000000
-filterviews                    1.000000
-projectevent                   1.000000
-rediscampaignjoin              1.000000
-campaignprocessor              1.000000
+sourcedatagen1                 8.971883
+calc2                          8.274386
+watermarkassigner3             8.837801
+minibatchassigner4             7.349260
+calc5                          9.340344
+nexmarkq146writer              22.089425
