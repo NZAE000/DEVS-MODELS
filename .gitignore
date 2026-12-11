@@ -15,4 +15,5 @@ StreamProcessing/apacheflink/yahoo-ads/streaming-benchmark-common/target
 StreamProcessing/apacheflink/yahoo-ads/data/target
 StreamProcessing/apacheflink/yahoo-ads/run
 StreamProcessing/apacheflink/yahoo-ads/logs
+StreamProcessing/apacheflink/nexmark/log/*
 StreamProcessing/.venv
